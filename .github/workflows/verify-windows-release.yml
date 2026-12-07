@@ -1,0 +1,40 @@
+name: Verify and attach WellCOM v1.0.0
+
+on:
+  push:
+    branches: [downloads-v1.0.0]
+    paths: [.github/workflows/verify-windows-release.yml]
+
+permissions:
+  contents: write
+
+jobs:
+  verify-and-attach:
+    runs-on: windows-latest
+    timeout-minutes: 8
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Extract the delivery archive
+        shell: pwsh
+        run: |
+          git clone --depth 1 --branch downloads-v1.0.0 "https://github.com/$env:GITHUB_REPOSITORY.git" archives
+          if ($LASTEXITCODE -ne 0) { throw "Could not read the delivery branch" }
+          Expand-Archive -LiteralPath archives/Perforation_Efficiency_Optimizer_Windows.zip -DestinationPath packaged
+      - name: Launch the exported executable on Windows x64
+        shell: pwsh
+        run: |
+          $log = Join-Path $env:RUNNER_TEMP 'wellcom-smoke.log'
+          $process = Start-Process -FilePath (Resolve-Path packaged/Perforation_Efficiency_Optimizer.exe) `
+            -WorkingDirectory (Resolve-Path packaged) -ArgumentList "--headless --quit-after 150 --log-file `"$log`"" -Wait -PassThru
+          if (Test-Path $log) { Get-Content $log } else { throw "The application did not write a startup log" }
+          if ($process.ExitCode -ne 0) { throw "The Windows executable returned $($process.ExitCode)" }
+          if (-not (Select-String -Path $log -Pattern 'Godot Engine v4\.7\.2')) { throw "The expected engine did not start" }
+          if (Select-String -Path $log -Pattern 'SCRIPT ERROR|ERROR:') { throw "Check the Windows startup errors" }
+      - name: Attach both archives to the tested draft
+        shell: pwsh
+        run: |
+          $target = gh release view v1.0.0 --repo "$env:GITHUB_REPOSITORY" --json targetCommitish --jq .targetCommitish
+          if ($target -ne 'd0ebc6dae487a29a9615e242048231198f418d44') { throw "The release target does not match the source commit" }
+          gh release upload v1.0.0 --repo "$env:GITHUB_REPOSITORY" archives/Perforation_Efficiency_Optimizer_Source.zip archives/Perforation_Efficiency_Optimizer_Windows.zip
+          if ($LASTEXITCODE -ne 0) { throw "GitHub did not accept the archives" }
