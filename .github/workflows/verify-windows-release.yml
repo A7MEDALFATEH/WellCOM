@@ -1,0 +1,49 @@
+name: Verify and attach WellCOM v2.0.0
+
+on:
+  push:
+    branches: [downloads-v2.0.0]
+    paths: [.github/workflows/verify-windows-release.yml]
+
+permissions:
+  contents: write
+
+jobs:
+  verify-and-attach:
+    runs-on: windows-latest
+    timeout-minutes: 8
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Extract the release build
+        shell: pwsh
+        run: |
+          git clone --depth 1 --branch downloads-v2.0.0 "https://github.com/$env:GITHUB_REPOSITORY.git" archives
+          if ($LASTEXITCODE -ne 0) { throw "Could not read the delivery branch" }
+          Expand-Archive -LiteralPath archives/Perforation_Efficiency_Optimizer_Windows.zip -DestinationPath packaged
+      - name: Start the executable with English and Arabic preferences
+        shell: pwsh
+        run: |
+          $game = Convert-Path packaged/Perforation_Efficiency_Optimizer.exe
+          $folder = Convert-Path packaged
+          $preferences = Join-Path $env:APPDATA 'Godot\app_userdata\Perforation & Efficiency Optimizer'
+          New-Item -Path $preferences -ItemType Directory -Force | Out-Null
+          foreach ($locale in @('en', 'ar')) {
+            $config = "[interface]`n" + 'language="' + $locale + '"'
+            Set-Content -LiteralPath (Join-Path $preferences 'preferences.cfg') -Value $config -Encoding utf8NoBOM
+            $log = Join-Path $env:RUNNER_TEMP "wellcom-$locale.log"
+            $process = Start-Process -FilePath $game -WorkingDirectory $folder `
+              -ArgumentList "--headless --quit-after 150 --log-file `"$log`"" -Wait -PassThru
+            if (Test-Path $log) { Get-Content $log } else { throw "No startup log for $locale" }
+            if ($process.ExitCode -ne 0) { throw "Startup failed for $locale with code $($process.ExitCode)" }
+            if (-not (Select-String -Path $log -Pattern 'Godot Engine v4\.7\.2')) { throw "The expected engine did not start" }
+            if (Select-String -Path $log -Pattern 'SCRIPT ERROR|ERROR:') { throw "Check startup errors for $locale" }
+            Write-Host "Verified Windows x64 startup with $locale preferences."
+          }
+      - name: Attach the verified archives
+        shell: pwsh
+        run: |
+          $target = gh release view v2.0.0 --repo "$env:GITHUB_REPOSITORY" --json targetCommitish --jq .targetCommitish
+          if ($target -ne '9725fd74bd89060f10a5697ff0f093ca750756ef') { throw "The release does not point to the tested source commit" }
+          gh release upload v2.0.0 --repo "$env:GITHUB_REPOSITORY" archives/Perforation_Efficiency_Optimizer_Source.zip archives/Perforation_Efficiency_Optimizer_Windows.zip
+          if ($LASTEXITCODE -ne 0) { throw "GitHub did not accept the archives" }
