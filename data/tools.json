@@ -1,0 +1,57 @@
+[
+  {
+    "id": "bullet",
+    "label": "Bullet Perforating",
+    "description": "Historical comparison using an illustrative short connection profile.",
+    "advantage": "The short schematic profile makes a near-wellbore comparison easy to see.",
+    "limitation": "The teaching profile may end inside a damaged annulus.",
+    "mechanism": "Historical projectile concept",
+    "available": ["A", "B", "C", "D"],
+    "reach": 0.34,
+    "oriented": false
+  },
+  {
+    "id": "jet",
+    "label": "Jet Perforating",
+    "description": "Conventional shaped-charge jet perforating shown as an external conceptual assembly.",
+    "advantage": "The longer profile can contact undamaged rock in this case.",
+    "limitation": "The case profile is illustrative and depends on the modeled formation.",
+    "mechanism": "Conceptual shaped-charge jet",
+    "available": ["A", "B", "C", "D"],
+    "reach": 0.85,
+    "oriented": false
+  },
+  {
+    "id": "hydraulic",
+    "label": "Hydraulic Perforating",
+    "description": "An abrasive-fluid-jet variant forms the schematic connection in this teaching case.",
+    "advantage": "The fluid-jet option supports a distinct profile comparison.",
+    "limitation": "The simulator does not model fluid circulation or job execution.",
+    "mechanism": "Abrasive-fluid jet",
+    "available": ["A", "B", "C"],
+    "reach": 0.70,
+    "oriented": false
+  },
+  {
+    "id": "laser",
+    "label": "Laser Perforating",
+    "description": "Experimental thermal laser concept with explicitly hypothetical performance.",
+    "advantage": "Its synthetic profile can match the modeled reach of the jet option.",
+    "limitation": "No field performance or technology readiness is inferred from its result.",
+    "mechanism": "Experimental laser concept",
+    "available": ["A", "B", "C"],
+    "reach": 0.85,
+    "oriented": false
+  },
+  {
+    "id": "hops",
+    "label": "HOPS",
+    "description": "Horizontal Oriented Perforating System directs the carrier in a deviated or horizontal well.",
+    "advantage": "The selected orientation can target a sector at the same measured depth.",
+    "limitation": "Orientation capability cannot compensate for missed productive coverage.",
+    "mechanism": "Oriented system carrying the same conceptual jet profile",
+    "available": ["D"],
+    "reach": 0.85,
+    "oriented": true
+  }
+]

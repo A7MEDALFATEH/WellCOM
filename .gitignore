@@ -1,0 +1,8 @@
+.godot/
+.export/
+*.translation
+*.blend1
+*.blend2
+*.tmp
+.DS_Store
+Thumbs.db
