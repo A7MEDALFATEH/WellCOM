@@ -16,6 +16,15 @@ var tool: Node3D
 var active_part: Node3D
 var collars: Array[Node3D] = []
 var collar_alerts: Array[Node3D] = []
+var collar_beacons: Array[MeshInstance3D] = []
+var collar_beacon_material: StandardMaterial3D
+var camera: Camera3D
+var detector_light: OmniLight3D
+var camera_home := Vector3.ZERO
+var camera_field := 0.0
+var follow_sensor := false
+var collar_signal := 0.0
+var collar_capture := -1
 var tunnels: Node3D
 var end_cursor: Node3D
 var end_rotor: Node3D
@@ -25,11 +34,13 @@ var flow_dots: Array[Dictionary] = []
 var inspection := true
 var reduced_motion := false
 var phase := 0.0
+var reveal_remaining := 0.0
 
 
 func setup(data: Dictionary, kind: String = "side") -> void:
 	case_data = data
 	view_kind = kind
+	layout_direction = Control.LAYOUT_DIRECTION_LTR
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stretch = true
 	var viewport := SubViewport.new()
@@ -62,13 +73,19 @@ func setup(data: Dictionary, kind: String = "side") -> void:
 	tool = _instance_glb("assembly")
 	scene_root.add_child(tool)
 	active_part = tool.find_child("ActiveInterval", true, false) as Node3D
+	detector_light = OmniLight3D.new()
+	detector_light.light_color = CYAN
+	detector_light.light_energy = 0.0
+	detector_light.omni_range = 1.6
+	detector_light.position.z = 0.71
+	tool.add_child(detector_light)
 
 
 func _build_environment() -> void:
 	var environment := WorldEnvironment.new()
 	var settings := Environment.new()
 	settings.background_mode = Environment.BG_COLOR
-	settings.background_color = Color("#111c24")
+	settings.background_color = Color("#091820")
 	settings.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	settings.ambient_light_color = Color("#e5effa")
 	settings.ambient_light_energy = 0.72
@@ -86,7 +103,7 @@ func _build_environment() -> void:
 	fill.rotation_degrees = Vector3(-12.0, 42.0, 0.0)
 	scene_root.add_child(fill)
 
-	var camera := Camera3D.new()
+	camera = Camera3D.new()
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
 	camera.size = 6.75
 	camera.near = 0.05
@@ -110,6 +127,8 @@ func _build_environment() -> void:
 		camera.size = 7.0
 		camera.position = Vector3(4.0, 2.2, 10.5)
 		camera.look_at(Vector3.ZERO)
+	camera_home = camera.position
+	camera_field = camera.size
 
 
 func _instance_glb(stem: String) -> Node3D:
@@ -192,6 +211,14 @@ func _remap_radial(model: Node3D, parts: Array[String], source_boundary: float, 
 
 
 func _build_collars() -> void:
+	collar_beacon_material = StandardMaterial3D.new()
+	collar_beacon_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	collar_beacon_material.albedo_color = CYAN
+	var ring := TorusMesh.new()
+	ring.inner_radius = 0.47
+	ring.outer_radius = 0.53
+	ring.rings = 28
+	ring.ring_segments = 12
 	for marker in case_data.collars:
 		var collar := _instance_glb("collar")
 		collar.position.y = _md_to_y(float(marker))
@@ -206,6 +233,14 @@ func _build_collars() -> void:
 		alert.hide()
 		collar_alerts.append(alert)
 
+		var beacon := MeshInstance3D.new()
+		beacon.mesh = ring
+		beacon.material_override = collar_beacon_material
+		beacon.position = Vector3(0.0, collar.position.y, 0.07)
+		beacon.hide()
+		scene_root.add_child(beacon)
+		collar_beacons.append(beacon)
+
 
 func set_placement(sensor_md: float, top: float, base: float, angle: float, conflicts: Array = []) -> void:
 	if view_kind == "end":
@@ -219,6 +254,18 @@ func set_placement(sensor_md: float, top: float, base: float, angle: float, conf
 		active_part.position.y = _md_to_y((top + base) * 0.5) - tool.position.y
 		active_part.scale.y = _height(base - top) / 0.64
 		active_part.visible = inspection
+	collar_capture = -1
+	collar_signal = 0.0
+	for index in case_data.collars.size():
+		var distance := absf(sensor_md - float(case_data.collars[index]))
+		var signal_strength := exp(-pow(distance / 1.08, 2))
+		if signal_strength > collar_signal and signal_strength >= 0.18:
+			collar_capture = index
+			collar_signal = signal_strength
+	for index in collar_beacons.size():
+		collar_beacons[index].visible = index == collar_capture and collars[index].visible
+	collar_beacon_material.albedo_color = CYAN.lerp(Color("#d5ffff"), collar_signal * 0.7)
+	detector_light.light_energy = 0.10 + collar_signal * 2.4
 	for index in collar_alerts.size():
 		var alert := collar_alerts[index]
 		alert.hide()
@@ -244,6 +291,8 @@ func set_layer(label: String, enabled: bool) -> void:
 			_set_well_part("CasingInnerFinish", enabled)
 			for collar in collars:
 				collar.visible = enabled
+			for index in collar_beacons.size():
+				collar_beacons[index].visible = enabled and index == collar_capture
 		"Cement":
 			_set_well_part("CementSheath", enabled)
 		"Damage":
@@ -295,18 +344,22 @@ func show_sector(center: float, half_width: float) -> void:
 		_mesh(marker, AMBER, scene_root).position = _end_direction(bearing) * 1.54 + Vector3.UP * 0.14
 
 
-func set_connections(connections: Array) -> void:
+func set_connections(connections: Array, reveal: bool = false) -> void:
 	for node in tunnels.get_children():
+		tunnels.remove_child(node)
 		node.queue_free()
 	for node in flows.get_children():
+		flows.remove_child(node)
 		node.queue_free()
 	flow_dots.clear()
+	var grow := reveal and not reduced_motion
+	reveal_remaining = 0.44 if grow else 0.0
 
 	for item in connections:
 		var angle := float(item.get("angle_deg", 0.0))
 		if view_kind == "end":
 			var direction := _end_direction(angle)
-			_make_tunnel(direction, Vector3(0.0, 0.08, 0.0), float(item.reach))
+			_make_tunnel(direction, Vector3(0.0, 0.08, 0.0), float(item.reach), grow)
 			continue
 		var axis := Vector3(1.0, 0.0, 0.30).normalized()
 		if case_data.trajectory == "horizontal":
@@ -317,12 +370,12 @@ func set_connections(connections: Array) -> void:
 		for index in tunnel_count:
 			var y := _md_to_y(lerpf(top, base, (0.5 + float(index)) / float(tunnel_count)))
 			var center := Vector3(0.0, y, 0.0)
-			_make_tunnel(axis, center, float(item.reach))
+			_make_tunnel(axis, center, float(item.reach), grow)
 			if float(item.get("quality", 1.0)) > 0.0:
 				_make_flow(axis, center, float(item.reach), index)
 
 
-func _make_tunnel(direction: Vector3, center: Vector3, reach: float) -> void:
+func _make_tunnel(direction: Vector3, center: Vector3, reach: float, grow: bool) -> void:
 	var pivot := Node3D.new()
 	pivot.position = center
 	pivot.rotation.y = atan2(-direction.z, direction.x)
@@ -331,8 +384,15 @@ func _make_tunnel(direction: Vector3, center: Vector3, reach: float) -> void:
 	pivot.add_child(component)
 	# The Blender profile starts at x = 0.45 and ends at x = 1.65.
 	var length_scale := (FORMATION_INTERFACE + reach - CASING_RADIUS) / 1.2
-	component.scale.x = length_scale
-	component.position.x = CASING_RADIUS * (1.0 - length_scale)
+	if grow:
+		component.scale.x = 0.02
+		component.position.x = CASING_RADIUS * 0.98
+		var reveal := component.create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		reveal.tween_property(component, "scale:x", length_scale, 0.44)
+		reveal.tween_property(component, "position:x", CASING_RADIUS * (1.0 - length_scale), 0.44)
+	else:
+		component.scale.x = length_scale
+		component.position.x = CASING_RADIUS * (1.0 - length_scale)
 
 
 func _make_flow(direction: Vector3, center: Vector3, reach: float, index: int) -> void:
@@ -341,11 +401,14 @@ func _make_flow(direction: Vector3, center: Vector3, reach: float, index: int) -
 	sphere.height = 0.076
 	sphere.radial_segments = 8
 	sphere.rings = 4
-	var dot := _mesh(sphere, CYAN, flows)
 	var origin := center + direction * (FORMATION_INTERFACE + reach) + Vector3(0.0, 0.0, 0.05)
 	var destination := center + direction * 0.37 + Vector3(0.0, 0.0, 0.05)
-	dot.position = origin.lerp(destination, 0.55)
-	flow_dots.append({"dot": dot, "origin": origin, "destination": destination, "phase": float(index) / 5.0})
+	for bead in 3:
+		var dot := _mesh(sphere, CYAN.lerp(Color.WHITE, float(bead) * 0.16), flows)
+		var offset := fposmod(float(index) * 0.13 + float(bead) / 3.0, 1.0)
+		dot.position = origin.lerp(destination, offset)
+		dot.visible = reveal_remaining <= 0.10
+		flow_dots.append({"dot": dot, "origin": origin, "destination": destination, "phase": offset})
 
 
 func _end_direction(angle: float) -> Vector3:
@@ -373,10 +436,20 @@ func _height(length: float) -> float:
 
 
 func _process(delta: float) -> void:
-	if reduced_motion or flow_dots.is_empty():
+	if is_instance_valid(camera) and is_instance_valid(tool):
+		var tracking := follow_sensor and not reduced_motion
+		var target := camera_home
+		if tracking:
+			target.y += clampf(tool.position.y * 0.7, -2.15, 2.15)
+		var blend := 1.0 if reduced_motion else 1.0 - exp(-6.2 * delta)
+		camera.position = camera.position.lerp(target, blend)
+		camera.size = lerpf(camera.size, camera_field * (0.74 if tracking else 1.0), blend)
+	reveal_remaining = maxf(0.0, reveal_remaining - delta)
+	if reduced_motion:
 		return
 	phase = fposmod(phase + delta * 0.62, 1.0)
 	for flow in flow_dots:
 		var dot := flow.dot as Node3D
 		var origin: Vector3 = flow.origin
+		dot.visible = reveal_remaining <= 0.10
 		dot.position = origin.lerp(flow.destination, fposmod(phase + float(flow.phase), 1.0))

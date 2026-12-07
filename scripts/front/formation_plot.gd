@@ -1,8 +1,10 @@
 extends Control
 
 const UI = preload("res://scripts/ui.gd")
+const L = preload("res://scripts/i18n.gd")
 
 signal depth_picked(depth: float)
+signal depth_focused(depth: float)
 
 const GRAPH_TOP := 56.0
 const GRAPH_BOTTOM := 24.0
@@ -16,6 +18,8 @@ var guided := true
 var top_pick := -1.0
 var base_pick := -1.0
 var hover_depth := -1.0
+var motion_settings: Dictionary
+var pulse := 0.0
 
 
 func configure(data: Dictionary, formation_samples: Array, show_guidance: bool) -> void:
@@ -28,13 +32,29 @@ func configure(data: Dictionary, formation_samples: Array, show_guidance: bool) 
 
 
 func set_picks(top: float, base: float) -> void:
+	if (top != top_pick or base != base_pick) and not motion_settings.get("reduced_motion", false):
+		pulse = 1.0
+		set_process(true)
 	top_pick = top
 	base_pick = base
 	queue_redraw()
 
 
+func _ready() -> void:
+	set_process(false)
+
+
+func _process(delta: float) -> void:
+	pulse = move_toward(pulse, 0.0, delta * 3.0)
+	if is_zero_approx(pulse) or motion_settings.get("reduced_motion", false):
+		pulse = 0.0
+		set_process(false)
+	queue_redraw()
+
+
 func _clear_hover() -> void:
 	hover_depth = -1.0
+	depth_focused.emit(hover_depth)
 	queue_redraw()
 
 
@@ -47,6 +67,7 @@ func _gui_input(event: InputEvent) -> void:
 			hover_depth = _depth_at(event.position.y)
 		else:
 			hover_depth = -1.0
+		depth_focused.emit(hover_depth)
 		queue_redraw()
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		if valid_area.has_point(event.position):
@@ -82,10 +103,10 @@ func _draw() -> void:
 	_draw_grid(font, borders, track_width, plot_bottom)
 	_draw_traces(borders[0], borders[1], track_width)
 
-	_title(font, "Depth", "ft MD", 10.0)
-	_title(font, "Gamma ray", "0 – 140 API", RULER + 10.0)
-	_title(font, "Porosity", "0 – 30 %", borders[1] + 10.0)
-	_title(font, "Supplied interpretation", "Formation units", interpret_x + 10.0)
+	_title(font, L.t("Depth"), L.t("ft MD"), 10.0)
+	_title(font, L.t("Gamma ray"), "0 – 140 API", RULER + 10.0)
+	_title(font, L.t("Porosity"), "0 – 30 %", borders[1] + 10.0)
+	_title(font, L.t("Supplied interpretation"), L.t("Formation units"), interpret_x + 10.0)
 
 	if guided:
 		var top_y := _y(scenario.target_top)
@@ -95,9 +116,12 @@ func _draw() -> void:
 		draw_line(Vector2(bracket_x, top_y), Vector2(bracket_x, base_y), UI.AMBER, 2.0)
 		draw_line(Vector2(bracket_x - 9.0, top_y), Vector2(bracket_x, top_y), UI.AMBER, 2.0)
 		draw_line(Vector2(bracket_x - 9.0, base_y), Vector2(bracket_x, base_y), UI.AMBER, 2.0)
+	if top_pick >= scenario.md_min and base_pick > top_pick:
+		var selection_y := _y(top_pick)
+		draw_rect(Rect2(RULER, selection_y, size.x - RULER - 9.0, _y(base_pick) - selection_y), Color(0.21, 0.83, 0.81, 0.065 + pulse * 0.12))
 	if hover_depth >= scenario.md_min:
 		_draw_marker(font, hover_depth, " ", Color(0.70, 0.78, 0.81, 0.65))
-		draw_string(font, Vector2(7.0, size.y - 4.0), "Cursor  %.0f ft MD" % hover_depth, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, UI.CYAN)
+		draw_string(font, Vector2(7.0, size.y - 4.0), L.t("Cursor  %.0f ft MD", hover_depth), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, UI.CYAN)
 	if top_pick >= scenario.md_min:
 		_draw_marker(font, top_pick, "T", UI.AMBER)
 	if base_pick >= scenario.md_min:
@@ -120,8 +144,13 @@ func _draw_formations(font: Font, left: float, width: float) -> void:
 		draw_rect(bounds, color)
 		draw_line(Vector2(left, top_y), Vector2(left + width, top_y), Color("#796b56"), 1.0)
 		var row_height := base_y - top_y
+		for ridge in range(1, int(row_height / 6.0)):
+			var line_y := top_y + float(ridge) * 6.0
+			var offset := float(ridge % 3) - 1.0
+			var layer_color := color.lightened(0.09) if ridge % 2 == 0 else color.darkened(0.14)
+			draw_line(Vector2(left + 1.0, line_y), Vector2(left + width - 1.0, line_y + offset), layer_color, 1.0, true)
 		if row_height >= 15.0:
-			_draw_formation_label(font, str(unit.label), Rect2(left + 9.0, top_y, width - 25.0, row_height))
+			_draw_formation_label(font, L.t(unit.label), Rect2(left + 9.0, top_y, width - 25.0, row_height))
 
 
 func _draw_formation_label(font: Font, words: String, bounds: Rect2) -> void:
@@ -137,7 +166,8 @@ func _draw_formation_label(font: Font, words: String, bounds: Rect2) -> void:
 	lines.append(line)
 	var baseline := bounds.position.y + (bounds.size.y - (lines.size() - 1) * 18.0) / 2.0 + 5.0
 	for content in lines:
-		draw_string(font, Vector2(bounds.position.x, baseline), content, HORIZONTAL_ALIGNMENT_LEFT, int(bounds.size.x), 15, UI.TEXT)
+		var align := HORIZONTAL_ALIGNMENT_RIGHT if L.is_ar() else HORIZONTAL_ALIGNMENT_LEFT
+		draw_string(font, Vector2(bounds.position.x, baseline), content, align, int(bounds.size.x), 15, UI.TEXT)
 		baseline += 18.0
 
 

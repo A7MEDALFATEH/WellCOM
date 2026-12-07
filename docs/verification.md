@@ -1,26 +1,26 @@
-# Verification
+# WellCOM 2.0 verification
 
-The project was run from `scenes/main.tscn` in Godot 4.7.2 with the Compatibility renderer. Desktop checks used 1280×720 and 1920×1080 on Linux. The Windows x64 export uses the matching official Godot release template. Its packaged resources were checked with Godot on Linux. A Windows host was unavailable for launching the executable.
+The project uses Godot 4.7.2 and the Compatibility renderer. Native desktop checks exercised Arabic and English at 1280×720 and 1920×1080. The Windows package is exported with the matching official x64 template, and Windows startup verification is recorded in the published release notes.
 
-## Playthrough checks
+## Playthrough
 
 | Case | Check |
 | --- | --- |
-| A · Find the Pay | Cover to Results and replay. A collar overlap at one end blocked confirmation even with the center clear. Moving the assembly cleared the band and carried the same sensor and active depths into Formation Cutaway. |
-| B · Get Past the Damage | The simulated +4 ft registration error was corrected using a live CCL peak and the reference tally. At 500 psi, the short and deep profile examples produced 148.4 and 212.0 STB/day with the same placement. The rendered tunnels end inside and beyond the damaged annulus respectively. |
-| C · Improve an Existing Producer | An off-target or repeated connection preserved baseline connectivity and approximately 338.5 STB/day at 500 psi. A new candidate interval increased the modeled rate to 413.5 STB/day. |
-| D · Orient a Horizontal Completion | At the same 12,554 ft sensor MD and 500 psi, rotating HOPS from 0° to 100° increased the modeled rate from approximately 138.3 to 220.7 STB/day. Attempt A remained in the replay table. |
+| A · Find the Pay | The formation picks, tool preview and live sensor survive language changes. The camera follows the moving tool, the signal and collar pulse agree, and an overlap at either end blocks confirmation. A safe placement carries into the animated reveal and results. |
+| B · Get Past the Damage | The reference tally corrects a +4 ft registration error. At fixed placement and 500 psi drawdown, the short and deep profiles produce 148.4 and 212.0 STB/day respectively. |
+| C · Improve an Existing Producer | An off-target or repeated operation preserves the original connections and approximately 338.5 STB/day at 500 psi. Connecting the additional interval raises the modeled rate to 413.5 STB/day. |
+| D · Orient a Horizontal Completion | At 12,554 ft sensor MD and 500 psi, rotating HOPS from 0° to 100° raises the modeled rate from approximately 138.3 to 220.7 STB/day. The camera, placement and drawdown support a direct comparison. |
 
-The checks also covered Guided and Challenge evidence, both marked depth boundaries, all five rotatable workshop models, press-and-hold movement and release, Pause and Resume, Restart Mission, Back, Mute, reduced motion, notes preserving progress, layer visibility, before and after with a stable camera, and replay normalization. Both editable Blender files were reopened from a separate directory and retained their packed textures and named parts.
+Automated checks cover the model benchmark, the five Arabic catalogs and their numeric placeholders, both language directions, persistence, camera-locked before and after comparison, the replay workflow, and controls fitting on screen. The engineering model and all four missions use synthetic teaching data.
 
-Run the engineering assertions from an imported project using `godot --headless --path . --script tests/engineering_test.gd`. They cover the supplied inflow benchmark, zero skin, positive skin, zero drawdown, invalid radii and denominators, pressure ranges, sensor registration, collar conflicts, existing-producer connectivity, and lateral segment allocation.
+## Native Godot screenshots
 
-## Native Godot captures
-
-The views in each pair use the same camera and scale.
-
-| Feature | Initial view | Changed view |
-| --- | --- | --- |
-| Lower the assembly | [Initial sensor position](screenshots/depth_before.png) | [Lowered assembly and depth cursor](screenshots/depth_after.png) |
-| Inspect cement | [Cement visible](screenshots/layers_visible.png) | [Cement hidden](screenshots/layer_cement_hidden.png) |
-| Rotate the lateral assembly | [0° bearing](screenshots/orientation_000.png) | [100° bearing at the same MD](screenshots/orientation_100.png) |
+| Stage | Capture |
+| --- | --- |
+| Opening field | [English](screenshots/v2/cover-en.png) · [العربية](screenshots/v2/cover-ar.png) |
+| Assignment and log interpretation | [خريطة المهمات](screenshots/v2/map-ar.png) · [Well intelligence](screenshots/v2/intel-en.png) |
+| Tool workshop | [English preview](screenshots/v2/workshop-en.png) |
+| Tracked deployment | [متابعة الحساس](screenshots/v2/depth-ar.png) |
+| Activated completion | [كشف قنوات الجريان](screenshots/v2/formation-ar.png) |
+| Lateral bearing comparison | [0°](screenshots/v2/orientation-000.png) · [100°](screenshots/v2/orientation-100.png) |
+| Rate analysis and replay | [Production Lab](screenshots/v2/lab-en.png) · [مقارنة المحاولتين](screenshots/v2/replay-ar.png) |

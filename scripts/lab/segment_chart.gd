@@ -6,6 +6,9 @@ const ACTUAL := Color("73ebec")
 const REFERENCE := Color("91a3a9")
 
 var segments: Array = []
+func _ready() -> void:
+	layout_direction = Control.LAYOUT_DIRECTION_LTR
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
 func set_segments(values: Array) -> void:

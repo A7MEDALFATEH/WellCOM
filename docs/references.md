@@ -22,3 +22,5 @@ The well and workshop geometry, material artwork, and simulator diagrams were cr
 ## Interface assets
 
 Barlow Semi Condensed and IBM Plex Mono are distributed under the SIL Open Font License 1.1. Copies of the licenses are in `assets/fonts/`. The interface audio is synthesized in Godot. [Barlow license](../assets/fonts/Barlow-OFL.txt) · [IBM Plex Mono license](../assets/fonts/IBM-Plex-Mono-OFL.txt)
+
+The Version 2 surface field, dawn sky, map, and new playback visuals were created for WellCOM. IBM Plex Sans Arabic is distributed under the SIL Open Font License 1.1. [IBM Plex Sans Arabic license](../assets/fonts/IBM-Plex-Sans-Arabic-OFL.txt)

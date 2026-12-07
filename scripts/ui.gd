@@ -1,12 +1,14 @@
 extends RefCounted
 
-const BG := Color("#10171e")
-const PANEL := Color("#18232d")
-const LINE := Color("#324453")
+const L := preload("res://scripts/i18n.gd")
+const BG := Color("#0b1420")
+const PANEL := Color("#142330")
+const LINE := Color("#314652")
 const TEXT := Color("#edf3f4")
 const MUTED := Color("#a6b8c4")
 const CYAN := Color("#7ce2ec")
 const AMBER := Color("#f3c280")
+const CORAL := Color("#ee946a")
 const RED := Color("#ff9393")
 const HEADING := preload("res://assets/fonts/BarlowSemiCondensed-SemiBold.ttf")
 const MONO := preload("res://assets/fonts/IBM-Plex-Mono.ttf")
@@ -14,6 +16,7 @@ const MONO := preload("res://assets/fonts/IBM-Plex-Mono.ttf")
 static func label(value: String, font_size: int = 18, color: Color = TEXT) -> Label:
 	var node := Label.new()
 	node.text = value
+	node.language = L.locale()
 	node.add_theme_font_size_override("font_size", font_size)
 	node.add_theme_color_override("font_color", color)
 	return node
@@ -25,12 +28,12 @@ static func wrap(value: String, font_size: int = 18, color: Color = TEXT) -> Lab
 
 static func heading(value: String, font_size: int = 32, color: Color = TEXT) -> Label:
 	var node := label(value, font_size, color)
-	node.add_theme_font_override("font", HEADING)
+	node.add_theme_font_override("font", L.font(true) if L.is_ar() else HEADING)
 	return node
 
 static func mono(value: String, font_size: int = 14, color: Color = CYAN) -> Label:
 	var node := label(value, font_size, color)
-	node.add_theme_font_override("font", MONO)
+	node.add_theme_font_override("font", L.font() if L.is_ar() else MONO)
 	return node
 
 static func vbox(gap: int = 12) -> VBoxContainer:
@@ -57,6 +60,7 @@ static func panel(child: Control = null) -> PanelContainer:
 static func button(value: String, action: Callable = Callable(), kind: String = "normal") -> Button:
 	var node := Button.new()
 	node.text = value
+	node.language = L.locale()
 	node.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	if action.is_valid():
 		node.pressed.connect(action)
@@ -81,9 +85,12 @@ static func box(background: Color, border: Color = LINE, margin: int = 12, radiu
 static func make_theme() -> Theme:
 	var result := Theme.new()
 	result.default_font_size = 16
+	if L.is_ar():
+		result.default_font = L.font()
 	result.set_color("font_color", "Label", TEXT)
 	result.set_color("default_color", "RichTextLabel", TEXT)
 	result.set_stylebox("panel", "PanelContainer", box(PANEL, LINE, 12))
+	result.set_stylebox("panel", "TooltipPanel", box(Color("#183040"), LINE, 8, 4))
 	for variation in [&"PrimaryButton", &"QuietButton"]:
 		result.set_type_variation(variation, &"Button")
 	_set_button(result, &"Button", Color("#21313e"), Color("#294252"), Color("#315567"), TEXT, LINE)

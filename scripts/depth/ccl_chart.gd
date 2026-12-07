@@ -4,6 +4,7 @@ signal reference_selected(index: int)
 
 const Engineering := preload("res://scripts/engineering.gd")
 const UI := preload("res://scripts/ui.gd")
+const L := preload("res://scripts/i18n.gd")
 
 var case_data: Dictionary
 var correction := 0.0
@@ -16,6 +17,7 @@ var picked_base := 0.0
 var active := Vector2.ZERO
 var conflicts: Array = []
 var inspection := true
+var collar_strength := 0.0
 
 
 func setup(data: Dictionary, show_guidance: bool, mark_top: float, mark_base: float) -> void:
@@ -25,7 +27,8 @@ func setup(data: Dictionary, show_guidance: bool, mark_top: float, mark_base: fl
 	picked_base = mark_base
 	custom_minimum_size = Vector2(292.0, 300.0)
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	tooltip_text = "Click a collar in the reference track to select it."
+	tooltip_text = L.t("Click a collar in the reference track to select it.")
+	layout_direction = Control.LAYOUT_DIRECTION_LTR
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -54,10 +57,12 @@ func _draw() -> void:
 	var live_x := plot.position.x + plot.size.x * 0.30
 	var ref_x := plot.position.x + plot.size.x * 0.76
 	var guide_alpha := Color(UI.CYAN, 0.10)
-	draw_rect(plot, Color("#101920"))
-	draw_string(font, Vector2(4, 18), "Casing Collar Locator", HORIZONTAL_ALIGNMENT_LEFT, -1, 17, UI.TEXT)
-	draw_string(font, Vector2(live_x - 39, 43), "LIVE RUN", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, UI.CYAN)
-	draw_string(font, Vector2(ref_x - 40, 43), "REFERENCE", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, UI.MUTED)
+	var divider := (live_x + ref_x) * 0.5
+	draw_rect(plot, Color("#091820"))
+	draw_rect(Rect2(divider, plot.position.y, plot.end.x - divider, plot.size.y), Color("#101f2a"))
+	draw_string(font, Vector2(4, 21), L.t("Casing Collar Locator"), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, UI.TEXT)
+	_track_header(font, live_x, L.t("LIVE RUN"), UI.CYAN)
+	_track_header(font, ref_x, L.t("REFERENCE"), UI.MUTED)
 	if guided:
 		var top := _y(picked_top)
 		var base := _y(picked_base)
@@ -67,15 +72,18 @@ func _draw() -> void:
 
 	var minimum := float(case_data.md_min)
 	var maximum := float(case_data.md_max)
-	for tick in range(0, 6):
-		var md := roundf(lerpf(minimum, maximum, float(tick) / 5.0))
+	for tick in range(0, 11):
+		var md := roundf(lerpf(minimum, maximum, float(tick) / 10.0))
 		var y := _y(md)
-		draw_line(Vector2(plot.position.x - 5.0, y), Vector2(plot.end.x, y), UI.LINE)
-		draw_string(font, Vector2(4.0, y + 4.0), "%d" % md, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, UI.MUTED)
+		var major := tick % 2 == 0
+		var grid := Color(UI.LINE, 1.0 if major else 0.34)
+		draw_line(Vector2(plot.position.x - 5.0, y), Vector2(plot.end.x, y), grid)
+		if major:
+			draw_string(font, Vector2(4.0, y + 4.0), "%d" % md, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, UI.MUTED)
 	draw_line(Vector2(plot.position.x, plot.position.y), Vector2(plot.position.x, plot.end.y), UI.LINE)
-	draw_line(Vector2((live_x + ref_x) * 0.5, plot.position.y), Vector2((live_x + ref_x) * 0.5, plot.end.y), UI.LINE)
-	draw_string(font, Vector2(4, size.y - 7.0), "ft MD", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, UI.MUTED)
-	draw_string(font, Vector2(plot.position.x + 5.0, size.y - 7.0), "Peak amplitude • relative units", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, UI.MUTED)
+	draw_line(Vector2(divider, plot.position.y), Vector2(divider, plot.end.y), UI.LINE)
+	draw_string(font, Vector2(4, size.y - 7.0), L.t("ft MD"), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, UI.MUTED)
+	draw_string(font, Vector2(plot.position.x + 5.0, size.y - 7.0), L.t("Peak amplitude • relative units"), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, UI.MUTED)
 
 	var live := PackedVector2Array()
 	var reference := PackedVector2Array()
@@ -87,6 +95,7 @@ func _draw() -> void:
 		live.append(Vector2(live_x + amplitude * Engineering.ccl(case_data, md - bias), y))
 		reference.append(Vector2(ref_x + amplitude * Engineering.ccl(case_data, md, false), y))
 	draw_polyline(reference, Color("#97aabc"), 1.8, true)
+	draw_polyline(live, Color(UI.CYAN, 0.12), 6.2, true)
 	draw_polyline(live, UI.CYAN, 2.0, true)
 
 	for index in case_data.collars.size():
@@ -111,8 +120,17 @@ func _draw() -> void:
 		draw_rect(overlap_band, Color(UI.RED, 0.32))
 		draw_rect(overlap_band, Color(UI.RED, 0.85), false, 1.0)
 	var cursor_y := _y(live_readout)
-	draw_line(Vector2(plot.position.x + 13.0, cursor_y), Vector2((live_x + ref_x) * 0.5 - 2.0, cursor_y), Color(UI.CYAN, 0.64))
-	draw_circle(Vector2(live_x + amplitude * Engineering.ccl(case_data, sensor_md), cursor_y), 5.0, UI.CYAN)
+	draw_line(Vector2(plot.position.x + 13.0, cursor_y), Vector2(divider - 2.0, cursor_y), Color(UI.CYAN, 0.64))
+	var cursor := Vector2(live_x + amplitude * Engineering.ccl(case_data, sensor_md), cursor_y)
+	if collar_strength > 0.18:
+		draw_circle(cursor, 9.0 + 5.0 * collar_strength, Color(UI.CYAN, 0.14 * collar_strength), true, -1, true)
+		draw_circle(cursor, 8.5, Color(UI.CYAN, collar_strength * 0.84), false, 1.5, true)
+	draw_circle(cursor, 4.7, UI.CYAN, true, -1, true)
+
+
+func _track_header(font: Font, center: float, title: String, ink: Color) -> void:
+	var width := font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
+	draw_string(font, Vector2(center - width * 0.5, 43), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, ink)
 
 
 func _y(md: float) -> float:
